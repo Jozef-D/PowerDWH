@@ -18,7 +18,7 @@
 
 	\maketitle
 
-	\noindent\textit{Niniejszy dokument opisuje stan zaimplementowany rozwiązania. W stosunku do konspektu wstępnego zaktualizowano w szczególności źródła danych, model fizyczny oraz proces ETL, który został zrealizowany jako hybryda skryptów w języku Python i pakietów SSIS. Warstwa raportowa w Power BI została zaimplementowana jako sześciostronicowy raport analityczny (\texttt{business.pbix}) zasilany z hurtowni, z autorskimi miarami DAX. Proces ETL jest dodatkowo audytowany - każdy bieg i krok orkiestratora jest logowany do schematu \texttt{audit}.}
+	\noindent\textit{Niniejszy dokument opisuje stan zaimplementowany rozwiązania. W stosunku do konspektu wstępnego zaktualizowano w szczególności źródła danych, model fizyczny oraz proces ETL, który został zrealizowany jako hybryda skryptów w języku Python i pakietów SSIS. Warstwa raportowa w Power BI została zaimplementowana jako siedmiostronicowy raport analityczny (\texttt{business.pbix}) zasilany z hurtowni, z autorskimi miarami DAX. Proces ETL jest dodatkowo audytowany - każdy bieg i krok orkiestratora jest logowany do schematu \texttt{audit}.}
 
 	\section{Tematyka i cel biznesowy}
 
@@ -164,7 +164,7 @@
 		\texttt{DimTime}, \texttt{DimPowerPlant}, \texttt{FactWeather}, \texttt{FactPowerPlantOutput}, \texttt{FactPolandEnergy}\\[0.2cm]
 		$\Downarrow$\\[0.15cm]
 		\textbf{Warstwa raportowa - Power BI}\\
-		raport sześciostronicowy: Przegląd, Rynek i bilansowanie, Pogoda a produkcja, Ceny i bilans, Wzorce czasowe, Geografia i moce
+		raport siedmiostronicowy: Przegląd, Rynek i bilansowanie, Pogoda a produkcja, Ceny i bilans, Wzorce czasowe, Geografia i moce, Pogoda a moc (kosze)
 		\end{minipage}}
 		\caption{Architektura zaimplementowanego rozwiązania}
 	\end{figure}
@@ -195,7 +195,7 @@
 	\begin{itemize}
 		\item Technologia: Power BI (plik \texttt{business.pbix}).
 		\item Tryb wykorzystania danych: model analityczny zasilany z hurtowni SQL Server (import), z relacjami między wymiarami a tabelami faktów odwzorowującymi konstelację faktów.
-		\item Zaimplementowane funkcje: sześć stron raportu (Przegląd, Rynek i bilansowanie, Pogoda a produkcja, Ceny i bilans, Wzorce czasowe, Geografia i moce) z analizą przekrojową według czasu, elektrowni, kategorii i województwa; wizualizacje trendów godzinowych, dziennych i sezonowych; mapy elektrowni i województw (warstwa GeoJSON); fragmentatory (slicery) po zakresie dat i kategorii elektrowni.
+		\item Zaimplementowane funkcje: siedem stron raportu (Przegląd, Rynek i bilansowanie, Pogoda a produkcja, Ceny i bilans, Wzorce czasowe, Geografia i moce, Pogoda a moc (kosze)) z analizą przekrojową według czasu, elektrowni, kategorii i województwa; wizualizacje trendów godzinowych, dziennych i sezonowych; mapy elektrowni i województw (warstwa GeoJSON); fragmentatory (slicery) po zakresie dat i kategorii elektrowni.
 		\item Autorskie miary DAX, m.in. \texttt{Współczynnik wykorzystania} (Capacity Utilization), \texttt{Błąd prognozy (MW)} (Forecast Error), \texttt{Moc floty} oraz \texttt{Średnia moc} w przekroju kraju i województwa.
 	\end{itemize}
 
@@ -505,7 +505,7 @@
 
 	\section{Raporty dla użytkowników (Power BI)}
 
-	\noindent Warstwa raportowa została zaimplementowana w pliku \texttt{business.pbix} jako sześć powiązanych stron. Model danych w Power BI odwzorowuje konstelację faktów z hurtowni i jest uzupełniony o dwie tabele pomocnicze: \texttt{Paliwa} (grupowanie kategorii elektrowni: Biomasa, Fotowoltaika, Gaz ziemny, Węgiel brunatny, Węgiel kamienny, Woda) oraz \texttt{Czynnik pogodowy} (tabela miar DAX, m.in. \texttt{Współczynnik wykorzystania} i \texttt{Błąd prognozy (MW)}). Nawigację ułatwiają wspólne fragmentatory (zakres dat, kategoria elektrowni). Poniżej opisano poszczególne strony wraz z tytułami wizualizacji.
+	\noindent Warstwa raportowa została zaimplementowana w pliku \texttt{business.pbix} jako siedem powiązanych stron. Model danych w Power BI odwzorowuje konstelację faktów z hurtowni i jest uzupełniony o dwie tabele pomocnicze: \texttt{Paliwa} (grupowanie kategorii elektrowni: Biomasa, Fotowoltaika, Gaz ziemny, Węgiel brunatny, Węgiel kamienny, Woda) oraz \texttt{Czynnik pogodowy} (tabela miar DAX, m.in. \texttt{Współczynnik wykorzystania} i \texttt{Błąd prognozy (MW)}). Nawigację ułatwiają wspólne fragmentatory (zakres dat, kategoria elektrowni). Poniżej opisano poszczególne strony wraz z tytułami wizualizacji.
 
 	\subsection{Strona 1: Przegląd}
 	Pulpit wprowadzający z czterema wizualizacjami i fragmentatorem zakresu dat (\textit{Okres}):
@@ -586,6 +586,20 @@
 		\caption{Power BI - strona \textit{Geografia i moce} (fragmentator \textit{Kategoria} z wielokrotnym wyborem w lewym dolnym rogu)}
 	\end{figure}
 
+	\subsection{Strona 7: Pogoda a moc (kosze)}
+	Strona analityczna poświęcona bezpośrednio zależności średniej produkcji elektrowni od warunków pogodowych. Zawiera trzy wykresy kolumnowe grupowane (świadomie zamiast wykresów punktowych), w których oś X stanowią przedziały (kosze) wartości pogodowej, legendę - kategoria paliwa, a wysokość słupka - średnią moc:
+	\begin{itemize}
+		\item \textit{Średnia moc wg temperatury (kosze 0,5 °C)} - przedziały temperatury co 0,5 °C;
+		\item \textit{Średnia moc wg punktu rosy (kosze 0,5 °C)} - przedziały punktu rosy co 0,5 °C;
+		\item \textit{Średnia moc wg prędkości wiatru (kosze 1 m/s)} - przedziały prędkości wiatru co 1 m/s.
+	\end{itemize}
+	Przedziały utworzono mechanizmem grupowania (binning) Power BI. Kluczowym elementem jest autorska miara DAX \texttt{Średnia moc wg pogody}, która za pomocą funkcji \texttt{TREATAS} przenosi kontekst pomiaru pogodowego (\texttt{TimeId} i \texttt{PowerPlantId} z \texttt{FactWeather}) na wymiary \texttt{DimTime} i \texttt{DimPowerPlant}. Dzięki temu średnia z \texttt{FactPowerPlantOutput[Power]} reaguje na kosz pogodowy mimo jednokierunkowych relacji między tabelami faktów (bez tego słupki byłyby płaskie - pokazywałyby średnią globalną). Przygotowano także miary odchylenia standardowego i jego granic (\texttt{Odch std moc pogoda}, \texttt{Moc górna/dolna pogoda}); Power BI nie udostępnia jednak słupków błędu dla wykresu kolumnowego z legendą, więc nie zostały one naniesione. Widoczny jest spadek średniej mocy przy wysokich temperaturach oraz ujemne wartości dla kategorii Woda (praca pompowa elektrowni szczytowo-pompowych). Na wykresie wiatru oś sięga wartości odstających (pojedyncze rekordy), a dane realnie skupiają się w zakresie 0-40 m/s.
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=\linewidth]{pbi_7_pogoda_moc.png}
+		\caption{Power BI - strona \textit{Pogoda a moc (kosze)}: średnia moc w przedziałach temperatury, punktu rosy i prędkości wiatru, w podziale na kategorię paliwa}
+	\end{figure}
+
 	\subsection{Interaktywność: fragmentatory i drążenie (drill-down)}
 	Raport jest interaktywny - poniżej zestawiono dostępne opcje wyboru i drążenia oraz miejsca ich występowania:
 	\begin{itemize}
@@ -606,7 +620,7 @@
 	\begin{itemize}
 		\item \textbf{Skrypt modelu hurtowni}: \texttt{sql\_help/00\_Create\_PowerDWH\_empty.sql} - baza, schematy \texttt{etl}/\texttt{stg}, tabele wymiarów, faktów i staging, klucze obce, indeksy oraz procedura \texttt{etl.usp\_Load\_DimPowerPlant} (jej aktualna wersja również w \texttt{SCD\_2\_DimPowerPlant.sql}).
 		\item \textbf{Skrypty kontroli jakości i audytu}: \texttt{sql\_help/DataQuality\_checks.sql}, \texttt{sql\_help/PostLoad\_checks.sql} oraz \texttt{sql\_help/Audit\_setup.sql} (schemat \texttt{audit}: \texttt{EtlRun}/\texttt{EtlStep}, widok \texttt{vLastRun}).
-		\item \textbf{Raport Power BI}: \texttt{business.pbix} (sześć stron analitycznych) wraz z plikami granic województw \texttt{poland\_voivodeships\_pl.geojson}.
+		\item \textbf{Raport Power BI}: \texttt{business.pbix} (siedem stron analitycznych) wraz z plikami granic województw \texttt{poland\_voivodeships\_pl.geojson}.
 		\item \textbf{Skrypty ETL (Python)}: \texttt{extract\_powerplant.py}, \texttt{extract\_poland\_energy.py}, \texttt{extract\_power\_output.py}, \texttt{extract\_weather.py}, \texttt{DimTimeloader.py}, \texttt{load\_range.py} (orkiestrator) oraz \texttt{requirements.txt}.
 		\item \textbf{Pakiety SSIS}: \texttt{Master.dtsx}, \texttt{Load\_DimTime.dtsx}, \texttt{Load\_DimPowerPlant.dtsx}, \texttt{Load\_FactPolandEnergy.dtsx}, \texttt{Load\_FactPowerPlantOutput.dtsx}, \texttt{Load\_FactWeather.dtsx}.
 		\item \textbf{Dane referencyjne}: \texttt{powerplant\_meta.csv}, \texttt{DimTime.csv}, pliki GeoJSON województw.
@@ -615,6 +629,6 @@
 
 	\section{Podsumowanie}
 
-	Projekt zrealizował kompletny model przetwarzania i składowania danych dotyczących wpływu pogody na rynek energii elektrycznej w Polsce. Model hurtowni łączy trzy perspektywy analityczne: pogodę w lokalizacji elektrowni, produkcję elektrowni oraz dane krajowe o cenach, bilansie i zapotrzebowaniu. Dzięki wspólnym wymiarom \texttt{DimTime} i \texttt{DimPowerPlant} możliwe są analizy przekrojowe, czasowe i regionalne. Proces ETL zaimplementowano jako hybrydę skryptów Python (ekstrakcja i transformacja do staging) oraz pakietów SSIS (ładowanie wymiarów i faktów, SCD2, obsługa zmiany czasu), z parametryzacją zapewniającą przenośność, audytem biegów (schemat \texttt{audit}) i dwupoziomową kontrolą jakości danych. Warstwę raportową zrealizowano w Power BI jako sześciostronicowy raport analityczny z autorskimi miarami DAX. Tym samym zrealizowano wszystkie zaplanowane warstwy rozwiązania - od źródeł danych, przez hurtownię i ETL, po analizę w narzędziu klasy Business Intelligence.
+	Projekt zrealizował kompletny model przetwarzania i składowania danych dotyczących wpływu pogody na rynek energii elektrycznej w Polsce. Model hurtowni łączy trzy perspektywy analityczne: pogodę w lokalizacji elektrowni, produkcję elektrowni oraz dane krajowe o cenach, bilansie i zapotrzebowaniu. Dzięki wspólnym wymiarom \texttt{DimTime} i \texttt{DimPowerPlant} możliwe są analizy przekrojowe, czasowe i regionalne. Proces ETL zaimplementowano jako hybrydę skryptów Python (ekstrakcja i transformacja do staging) oraz pakietów SSIS (ładowanie wymiarów i faktów, SCD2, obsługa zmiany czasu), z parametryzacją zapewniającą przenośność, audytem biegów (schemat \texttt{audit}) i dwupoziomową kontrolą jakości danych. Warstwę raportową zrealizowano w Power BI jako siedmiostronicowy raport analityczny z autorskimi miarami DAX, w tym dedykowaną stronę analizy zależności mocy od pogody (miara z funkcją \texttt{TREATAS} łącząca fakty produkcji i pogody). Tym samym zrealizowano wszystkie zaplanowane warstwy rozwiązania - od źródeł danych, przez hurtownię i ETL, po analizę w narzędziu klasy Business Intelligence.
 
 \end{document}

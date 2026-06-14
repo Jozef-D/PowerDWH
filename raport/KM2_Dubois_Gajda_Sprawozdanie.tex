@@ -432,6 +432,50 @@
 	\end{itemize}
 	Kontrola jakości jest uzupełniona o audyt techniczny procesu ETL (schemat \texttt{audit}, sekcja \ref{sec:dq} wyżej w opisie orkiestracji), który rejestruje przebieg każdego biegu i pozwala powiązać wyniki reguł jakości z konkretnym uruchomieniem ładowania.
 
+	\subsection{Test poprawności działania na danych syntetycznych}
+	\label{sec:synttest}
+
+	Aby udowodnić poprawne działanie hurtowni \emph{niezależnie} od dostępności źródeł zewnętrznych (PSE, Meteostat), Pythona i SSIS, przygotowano samodzielny skrypt testowy \texttt{sql\_help/SyntheticData\_test.sql}. Skrypt wstrzykuje deterministyczne dane syntetyczne, sprawdza wynik kluczowych mechanizmów ETL i na końcu wszystko wycofuje (\texttt{ROLLBACK}), nie pozostawiając śladu w bazie. Wyniki gromadzone są w zmiennej tabelarycznej, która celowo nie podlega wycofaniu, dzięki czemu raport przeżywa cofnięcie danych. Każda asercja kończy się statusem PASS lub FAIL. Test obejmuje sześć obszarów:
+
+	\begin{itemize}
+		\item \textbf{SCD typu 2} - dla istniejącej, aktywnej wersji elektrowni zmiana kategorii i mocy w staging powoduje zamknięcie starej wersji (\texttt{isValid=0}, ustawione \texttt{validTo}) i otwarcie nowej; weryfikowana jest dokładnie jedna aktywna wersja oraz brak nakładających się okresów. Test wywołuje \emph{rzeczywistą} procedurę \texttt{etl.usp\_Load\_DimPowerPlant};
+		\item \textbf{Zmiana czasu (DST)} - dwa pomiary dla tej samej ściany zegara w dniu jesiennej zmiany czasu (godzina zwykła i powtórzona) trafiają na dwa odrębne \texttt{TimeId} (różniące się bitem \texttt{isExtraHour}) i pozostają osobnymi wierszami faktu - dowód, że model nie skleja powtórzonej godziny;
+		\item \textbf{Idempotencja} - dwukrotne załadowanie tego samego okna metodą \texttt{DELETE}-okno + \texttt{INSERT} nie tworzy duplikatów (liczba wierszy pozostaje stała);
+		\item \textbf{Integralność referencyjna} - próba wstawienia faktu z nieistniejącym \texttt{TimeId} jest odrzucana przez klucz obcy na poziomie bazy;
+		\item \textbf{Kontrola jakości - test pozytywny} - na czystych danych syntetycznych reguły jakości nie zgłaszają żadnych naruszeń;
+		\item \textbf{Kontrola jakości - test negatywny} - celowo wstrzyknięte błędy (temperatura poza zakresem fizycznym, ujemne zapotrzebowanie, duplikat klucza faktu, produkcja przekraczająca moc zainstalowaną, nakładające się wersje SCD) są przez reguły wykrywane. To dowodzi, że kontrole nie są ,,puste'' - faktycznie reagują na złe dane.
+	\end{itemize}
+
+	\noindent Uruchomienie testu na wczytanej bazie zakończyło się wynikiem \textbf{16/16 PASS}. Pełny wynik przedstawia tabela~\ref{tab:synttest}.
+
+	\begin{table}[H]
+		\centering
+		\small
+		\begin{tabularx}{\textwidth}{|c|p{2.0cm}|X|c|}
+			\hline
+			\textbf{Lp} & \textbf{Obszar} & \textbf{Weryfikowana właściwość} & \textbf{Wynik} \\
+			\hline
+			1  & SCD2   & po zmianie istnieje dokładnie jedna aktywna wersja & PASS \\ \hline
+			2  & SCD2   & aktywna wersja ma nowe atrybuty i \texttt{validTo} = NULL & PASS \\ \hline
+			3  & SCD2   & stara wersja zamknięta (\texttt{isValid=0}, \texttt{validTo>validFrom}) & PASS \\ \hline
+			4  & SCD2   & brak nakładających się okresów wersji & PASS \\ \hline
+			5  & DST    & powtórzona godzina = dwa odrębne wiersze faktu & PASS \\ \hline
+			6  & DST    & dwa różne \texttt{TimeId} dla tej samej ściany zegara & PASS \\ \hline
+			7  & DST    & \texttt{DimTime}: znacznik \texttt{isExtraHour} zgodny z bitem \texttt{TimeId} & PASS \\ \hline
+			8  & Idempot. & ponowny bieg nie tworzy duplikatów (liczba stała) & PASS \\ \hline
+			9  & Ref. int. & FK odrzuca fakt z nieistniejącym \texttt{TimeId} & PASS \\ \hline
+			10 & DQ (+) & czyste dane: brak duplikatów produkcji & PASS \\ \hline
+			11 & DQ (+) & czyste dane: brak wielu aktywnych wersji elektrowni & PASS \\ \hline
+			12 & DQ (--) & wykryto temperaturę poza zakresem fizycznym ($>$45\,$^\circ$C) & PASS \\ \hline
+			13 & DQ (--) & wykryto ujemne zapotrzebowanie (\texttt{load\_actual}$<$0) & PASS \\ \hline
+			14 & DQ (--) & wykryto duplikat klucza (\texttt{PowerPlantId},\texttt{TimeId}) & PASS \\ \hline
+			15 & DQ (--) & wykryto produkcję przekraczającą moc zainstalowaną & PASS \\ \hline
+			16 & DQ (--) & wykryto nakładające się wersje SCD & PASS \\ \hline
+		\end{tabularx}
+		\caption{Wynik testu poprawności działania na danych syntetycznych (\texttt{SyntheticData\_test.sql})}
+		\label{tab:synttest}
+	\end{table}
+
 	\subsection{Podsumowanie mapowań STTM}
 
 	Logika mapowania pól źródłowych na docelowe jest zaimplementowana w skryptach ekstrakcji oraz w procedurach/transformacjach ładowania. Poniższa tabela podsumowuje najważniejsze reguły.
@@ -620,6 +664,7 @@
 	\begin{itemize}
 		\item \textbf{Skrypt modelu hurtowni}: \texttt{sql\_help/00\_Create\_PowerDWH\_empty.sql} - baza, schematy \texttt{etl}/\texttt{stg}, tabele wymiarów, faktów i staging, klucze obce, indeksy oraz procedura \texttt{etl.usp\_Load\_DimPowerPlant} (jej aktualna wersja również w \texttt{SCD\_2\_DimPowerPlant.sql}).
 		\item \textbf{Skrypty kontroli jakości i audytu}: \texttt{sql\_help/DataQuality\_checks.sql}, \texttt{sql\_help/PostLoad\_checks.sql} oraz \texttt{sql\_help/Audit\_setup.sql} (schemat \texttt{audit}: \texttt{EtlRun}/\texttt{EtlStep}, widok \texttt{vLastRun}).
+		\item \textbf{Test poprawności na danych syntetycznych}: \texttt{sql\_help/SyntheticData\_test.sql} - samodzielny, odwracalny (\texttt{ROLLBACK}) test SCD2, obsługi zmiany czasu, idempotencji, integralności referencyjnej oraz wykrywalności reguł jakości (sekcja \ref{sec:synttest}).
 		\item \textbf{Raport Power BI}: \texttt{business.pbix} (siedem stron analitycznych) wraz z plikami granic województw \texttt{poland\_voivodeships\_pl.geojson}.
 		\item \textbf{Skrypty ETL (Python)}: \texttt{extract\_powerplant.py}, \texttt{extract\_poland\_energy.py}, \texttt{extract\_power\_output.py}, \texttt{extract\_weather.py}, \texttt{DimTimeloader.py}, \texttt{load\_range.py} (orkiestrator) oraz \texttt{requirements.txt}.
 		\item \textbf{Pakiety SSIS}: \texttt{Master.dtsx}, \texttt{Load\_DimTime.dtsx}, \texttt{Load\_DimPowerPlant.dtsx}, \texttt{Load\_FactPolandEnergy.dtsx}, \texttt{Load\_FactPowerPlantOutput.dtsx}, \texttt{Load\_FactWeather.dtsx}.

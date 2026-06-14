@@ -16,7 +16,7 @@
 
 	\maketitle
 
-	\noindent\textit{Niniejszy dokument opisuje stan zaimplementowany rozwiązania. W stosunku do konspektu wstępnego zaktualizowano w szczególności źródła danych, model fizyczny oraz proces ETL, który został zrealizowany jako hybryda skryptów w języku Python i pakietów SSIS. Warstwa raportowa Power BI jest na etapie projektowania i pozostaje opisana jako planowana.}
+	\noindent\textit{Niniejszy dokument opisuje stan zaimplementowany rozwiązania. W stosunku do konspektu wstępnego zaktualizowano w szczególności źródła danych, model fizyczny oraz proces ETL, który został zrealizowany jako hybryda skryptów w języku Python i pakietów SSIS. Warstwa raportowa w Power BI została zaimplementowana jako sześciostronicowy raport analityczny (\texttt{business.pbix}) zasilany z hurtowni, z autorskimi miarami DAX. Proces ETL jest dodatkowo audytowany - każdy bieg i krok orkiestratora jest logowany do schematu \texttt{audit}.}
 
 	\section{Tematyka i cel biznesowy}
 
@@ -161,8 +161,8 @@
 		\textbf{Hurtownia danych - Microsoft SQL Server}\\
 		\texttt{DimTime}, \texttt{DimPowerPlant}, \texttt{FactWeather}, \texttt{FactPowerPlantOutput}, \texttt{FactPolandEnergy}\\[0.2cm]
 		$\Downarrow$\\[0.15cm]
-		\textbf{Warstwa raportowa - Power BI} (planowana)\\
-		dashboardy cen, zapotrzebowania, produkcji, pogody i jakości prognoz
+		\textbf{Warstwa raportowa - Power BI}\\
+		raport sześciostronicowy: Przegląd, Rynek i bilansowanie, Pogoda a produkcja, Ceny i bilans, Wzorce czasowe, Geografia i moce
 		\end{minipage}}
 		\caption{Architektura zaimplementowanego rozwiązania}
 	\end{figure}
@@ -189,11 +189,12 @@
 		\item Indeksy: indeksy nieklastrowane na kluczach obcych faktów (\texttt{TimeId}, \texttt{PowerPlantId}) przyspieszające łączenia w raportach.
 	\end{itemize}
 
-	\subsection{Warstwa raportowa (planowana)}
+	\subsection{Warstwa raportowa}
 	\begin{itemize}
-		\item Technologia: Power BI.
-		\item Tryb wykorzystania danych: model analityczny zasilany z hurtowni SQL Server (import).
-		\item Zakładane funkcje: raporty przekrojowe według czasu, elektrowni, kategorii i województwa; analiza cen, zapotrzebowania, produkcji i pogody; wizualizacja trendów godzinowych, dziennych i sezonowych; filtrowanie po typie elektrowni, regionie i zakresie dat.
+		\item Technologia: Power BI (plik \texttt{business.pbix}).
+		\item Tryb wykorzystania danych: model analityczny zasilany z hurtowni SQL Server (import), z relacjami między wymiarami a tabelami faktów odwzorowującymi konstelację faktów.
+		\item Zaimplementowane funkcje: sześć stron raportu (Przegląd, Rynek i bilansowanie, Pogoda a produkcja, Ceny i bilans, Wzorce czasowe, Geografia i moce) z analizą przekrojową według czasu, elektrowni, kategorii i województwa; wizualizacje trendów godzinowych, dziennych i sezonowych; mapy elektrowni i województw (warstwa GeoJSON); fragmentatory (slicery) po zakresie dat i kategorii elektrowni.
+		\item Autorskie miary DAX, m.in. \texttt{Współczynnik wykorzystania} (Capacity Utilization), \texttt{Błąd prognozy (MW)} (Forecast Error), \texttt{Moc floty} oraz \texttt{Średnia moc} w przekroju kraju i województwa.
 	\end{itemize}
 
 	\newpage
@@ -415,7 +416,8 @@
 	\subsection{Orkiestracja i parametryzacja}
 	\begin{itemize}
 		\item \textbf{\texttt{Master.dtsx}} orkiestruje pakiety SSIS: \texttt{Load\_DimPowerPlant}, a po jego sukcesie - równolegle \texttt{Load\_FactPolandEnergy}, \texttt{Load\_FactPowerPlantOutput} i \texttt{Load\_FactWeather}.
-		\item \textbf{\texttt{load\_range.py}} jest orkiestratorem Pythonowym dla zadanego zakresu dat (domyślnie od dwóch miesięcy wstecz do dnia poprzedniego). Uruchamia skrypty ekstrakcji oraz pakiety SSIS przez \texttt{dtexec} w poprawnej kolejności zależności (m.in. \texttt{DimPowerPlant} przed pobraniem pogody, która czyta współrzędne z wymiaru).
+		\item \textbf{\texttt{load\_range.py}} jest orkiestratorem Pythonowym dla zadanego zakresu dat (domyślnie od dwóch miesięcy wstecz do dnia poprzedniego). Uruchamia skrypty ekstrakcji oraz pakiety SSIS przez \texttt{dtexec} w poprawnej kolejności zależności (m.in. \texttt{DimPowerPlant} przed pobraniem pogody, która czyta współrzędne z wymiaru). Obsługuje tryby \texttt{range}, \texttt{incremental} (kroczące okno dla zadań cyklicznych) i \texttt{backfill} (historia). Codzienne uruchomienie zapewnia zadanie Harmonogramu zadań Windows (\texttt{run\_etl.ps1}).
+		\item \textbf{Audyt biegów}: orkiestrator loguje każdy bieg i każdy krok do schematu \texttt{audit} (tabele \texttt{audit.EtlRun} i \texttt{audit.EtlStep}) - status (\texttt{SUCCESS}/\texttt{PARTIAL}/\texttt{FAILED}/\texttt{SKIPPED}), czas trwania, liczby wierszy oraz ewentualne komunikaty błędów. Widok \texttt{audit.vLastRun} udostępnia podgląd ostatniego biegu. Skrypt tworzący schemat: \texttt{sql\_help/Audit\_setup.sql}.
 		\item \textbf{Parametryzacja}: pakiety SSIS używają parametrów projektu (\texttt{ServerName}, \texttt{DatabaseName}, \texttt{PythonExe}, \texttt{ScriptsDir}) podpiętych wyrażeniami, a skrypty Python - zmiennych środowiskowych (\texttt{POWERDWH\_SERVER}, \texttt{POWERDWH\_DATABASE}). Dzięki temu przeniesienie rozwiązania na inną maszynę sprowadza się do zmiany wartości w jednym miejscu, bez edycji kodu pakietów.
 	\end{itemize}
 
@@ -426,6 +428,7 @@
 		\item \texttt{DataQuality\_checks.sql} - framework reguł w wymiarach: Kompletność, Unikalność, Poprawność, Spójność i Aktualność. Wyniki zapisywane są do tabeli \texttt{dq.CheckResults} z automatycznym statusem PASS/FAIL i numerem uruchomienia (\texttt{RunId}). Reguły obejmują m.in. unikalność kluczy faktów, integralność referencyjną \texttt{TimeId}/\texttt{PowerPlantId}, poprawność SCD2 oraz zakresy fizyczne miar pogodowych.
 		\item \texttt{PostLoad\_checks.sql} - szybki test po załadowaniu: liczby wierszy, zakres dat, świeżość każdego faktu względem dnia poprzedniego (z tolerancją na kilkudniowy lag Meteostatu dla \texttt{FactWeather}), wykrywanie brakujących dni i dni o nietypowej liczbie kwadransów oraz elektrownie ze staging niedopasowane do wymiaru.
 	\end{itemize}
+	Kontrola jakości jest uzupełniona o audyt techniczny procesu ETL (schemat \texttt{audit}, sekcja \ref{sec:dq} wyżej w opisie orkiestracji), który rejestruje przebieg każdego biegu i pozwala powiązać wyniki reguł jakości z konkretnym uruchomieniem ładowania.
 
 	\subsection{Podsumowanie mapowań STTM}
 
@@ -470,8 +473,9 @@
 	\begin{itemize}
 		\item \texttt{Power} - produkcja elektrowni w danym kwadransie,
 		\item \texttt{installed\_power} - moc zainstalowana elektrowni, atrybut wymiaru i podstawa do obliczania wykorzystania mocy,
-		\item planowana miara raportowa \textbf{Capacity Utilization} = \texttt{Power} / \texttt{installed\_power},
-		\item planowana agregacja produkcji według kategorii elektrowni, województwa i czasu.
+		\item miara raportowa \textbf{Współczynnik wykorzystania} (Capacity Utilization) = \texttt{Power} / \texttt{installed\_power}, zaimplementowana w Power BI,
+		\item miary raportowe \textbf{Moc floty} oraz \textbf{Średnia moc} (w przekroju kraju i województwa) używane na stronach Przegląd, Rynek i bilansowanie oraz Geografia i moce,
+		\item agregacja produkcji według kategorii elektrowni, województwa i czasu zrealizowana w raporcie.
 	\end{itemize}
 
 	\subsection{Miary krajowe i cenowe}
@@ -485,8 +489,8 @@
 		\item \texttt{rce\_cost} - rynkowa cena energii,
 		\item \texttt{load\_fcst} - prognozowane zapotrzebowanie KSE,
 		\item \texttt{load\_actual} - rzeczywiste zapotrzebowanie KSE,
-		\item planowana miara raportowa \textbf{Forecast Error} = \texttt{load\_actual} - \texttt{load\_fcst},
-		\item planowana miara raportowa \textbf{Forecast Error \%} = (\texttt{load\_actual} - \texttt{load\_fcst}) / \texttt{load\_actual}.
+		\item miara raportowa \textbf{Błąd prognozy (MW)} (Forecast Error) = \texttt{load\_actual} - \texttt{load\_fcst}, zaimplementowana w Power BI i prezentowana na stronie Ceny i bilans w przekroju godzin,
+		\item analogiczna miara względna \textbf{Błąd prognozy \%} = (\texttt{load\_actual} - \texttt{load\_fcst}) / \texttt{load\_actual}.
 	\end{itemize}
 
 	\subsection{Kluczowe atrybuty analityczne}
@@ -497,42 +501,46 @@
 		\item atrybuty historyczne SCD2: data ważności rekordu, data końca ważności i flaga aktywności rekordu.
 	\end{itemize}
 
-	\section{Planowane raporty dla użytkowników}
+	\section{Raporty dla użytkowników (Power BI)}
 
-	\noindent\textit{Warstwa raportowa Power BI jest na etapie projektowania; poniżej opisano zakładane raporty.}
+	\noindent Warstwa raportowa została zaimplementowana w pliku \texttt{business.pbix} jako sześć powiązanych stron. Model danych w Power BI odwzorowuje konstelację faktów z hurtowni, a nawigację ułatwiają wspólne fragmentatory (zakres dat, kategoria elektrowni). Poniżej opisano poszczególne strony.
 
-	\subsection{Raport 1: Pogoda a zapotrzebowanie na energię}
-	Raport pokaże zależność między temperaturą, wilgotnością, wiatrem i opadami a rzeczywistym zapotrzebowaniem na energię. Użytkownik będzie mógł filtrować dane po okresie, województwie, godzinie dnia oraz typie dnia. Przykładowe wizualizacje: wykres liniowy zapotrzebowania i temperatury, wykres punktowy temperatury względem obciążenia oraz tabela korelacji.
+	\subsection{Strona 1: Przegląd}
+	Pulpit wprowadzający: średnia moc według rodzaju paliwa (w przekroju kraju i województwa), porównanie rzeczywistego i prognozowanego zapotrzebowania (\texttt{load\_actual} vs \texttt{load\_fcst}) w czasie, moc zainstalowana według województwa i kategorii oraz mapa kartogramowa średniej produkcji w podziale na województwa. Fragmentator zakresu dat steruje całą stroną.
 
-	\subsection{Raport 2: Prognoza vs wykonanie obciążenia KSE}
-	Raport porówna \texttt{load\_fcst} i \texttt{load\_actual}. Celem jest ocena jakości prognoz i identyfikacja godzin o największym odchyleniu. Planowane miary: błąd prognozy, procentowy błąd prognozy oraz średni błąd w wybranym okresie.
+	\subsection{Strona 2: Rynek i bilansowanie}
+	Analiza rynkowa: zapotrzebowanie KSE zestawione z mocą floty wytwórczej (\texttt{Moc floty}) w czasie, przebieg składowych cenowych (\texttt{cdsac\_cost}, \texttt{ceb\_sr\_cost}, \texttt{cen\_cost}, \texttt{cor\_cost}, \texttt{sk\_cost\_power}) oraz przebieg rynkowej ceny energii \texttt{rce\_cost}.
 
-	\subsection{Raport 3: Produkcja elektrowni według kategorii i regionu}
-	Raport przeanalizuje produkcję z \texttt{FactPowerPlantOutput} według kategorii elektrowni, województwa i czasu, z możliwością porównania produkcji z mocą zainstalowaną.
+	\subsection{Strona 3: Pogoda a produkcja}
+	Sedno celu biznesowego: wykresy punktowe wiążące produkcję elektrowni z warunkami pogodowymi - temperatura względem produkcji oraz ciśnienie względem produkcji, z podziałem na kategorię i nazwę elektrowni oraz wielkością punktu wg mocy zainstalowanej i kodu zjawiska pogodowego.
 
-	\subsection{Raport 4: Ceny energii i bilans systemu}
-	Raport zaprezentuje zmiany cen \texttt{rce\_cost}, \texttt{cdsac\_cost}, \texttt{cen\_cost} oraz bilansu \texttt{balance\_power}, wskazując okresy, w których wysokie ceny łączą się z deficytem mocy, nietypowym zapotrzebowaniem lub niekorzystną pogodą.
+	\subsection{Strona 4: Ceny i bilans}
+	Powiązania cen z popytem i bilansem: wykresy punktowe ceny \texttt{rce\_cost} względem zapotrzebowania oraz względem bilansu mocy (\texttt{balance\_power}) w rozbiciu na weekend i kwadrans, tabela przestawna średniej ceny w układzie godzina $\times$ dzień tygodnia oraz miara \texttt{Błąd prognozy (MW)} w przekroju godzin doby.
 
-	\subsection{Raport 5: Mapa elektrowni i warunki pogodowe}
-	Raport mapowy pokaże elektrownie na podstawie pól \texttt{latitude} i \texttt{longitude}, z kategorią, mocą zainstalowaną, warunkami pogodowymi oraz produkcją w wybranym okresie.
+	\subsection{Strona 5: Wzorce czasowe}
+	Analiza sezonowości i profili dobowych: współczynnik wykorzystania mocy (\texttt{Współczynnik wykorzystania}) w przekroju miesiąca, tygodnia, dnia tygodnia i godziny oraz rzeczywiste zapotrzebowanie według dnia tygodnia.
 
-	\subsection{Raport 6: Jakość danych i kompletność ładowań}
-	Raport techniczny będzie wspierał kontrolę procesu ETL na bazie wyników z \texttt{dq.CheckResults} oraz testów po załadowaniu - liczby rekordów, brakujące godziny, niespójne klucze obce i świeżość danych.
+	\subsection{Strona 6: Geografia i moce}
+	Ujęcie przestrzenne: mapa elektrowni na podstawie współrzędnych (rozmiar wg mocy zainstalowanej, kolor wg kategorii), moc zainstalowana według województwa i kategorii, współczynnik wykorzystania według kategorii oraz średnia produkcja w rozbiciu na poszczególne elektrownie. Fragmentator kategorii elektrowni.
+
+	\medskip
+	\noindent Kontrola jakości i kompletności ładowań realizowana jest w warstwie SQL (tabela \texttt{dq.CheckResults} oraz schemat \texttt{audit}, sekcja \ref{sec:dq}), niezależnie od raportów analitycznych Power BI.
 
 	\section{Załączniki}
 
 	Do raportu dołączone są artefakty implementacji znajdujące się w repozytorium projektu:
 	\begin{itemize}
 		\item \textbf{Skrypt modelu hurtowni}: \texttt{sql\_help/00\_Create\_PowerDWH\_empty.sql} - baza, schematy \texttt{etl}/\texttt{stg}, tabele wymiarów, faktów i staging, klucze obce, indeksy oraz procedura \texttt{etl.usp\_Load\_DimPowerPlant} (jej aktualna wersja również w \texttt{SCD\_2\_DimPowerPlant.sql}).
-		\item \textbf{Skrypty kontroli jakości}: \texttt{sql\_help/DataQuality\_checks.sql} oraz \texttt{sql\_help/PostLoad\_checks.sql}.
+		\item \textbf{Skrypty kontroli jakości i audytu}: \texttt{sql\_help/DataQuality\_checks.sql}, \texttt{sql\_help/PostLoad\_checks.sql} oraz \texttt{sql\_help/Audit\_setup.sql} (schemat \texttt{audit}: \texttt{EtlRun}/\texttt{EtlStep}, widok \texttt{vLastRun}).
+		\item \textbf{Raport Power BI}: \texttt{business.pbix} (sześć stron analitycznych) wraz z plikami granic województw \texttt{poland\_voivodeships\_pl.geojson}.
 		\item \textbf{Skrypty ETL (Python)}: \texttt{extract\_powerplant.py}, \texttt{extract\_poland\_energy.py}, \texttt{extract\_power\_output.py}, \texttt{extract\_weather.py}, \texttt{DimTimeloader.py}, \texttt{load\_range.py} (orkiestrator) oraz \texttt{requirements.txt}.
 		\item \textbf{Pakiety SSIS}: \texttt{Master.dtsx}, \texttt{Load\_DimTime.dtsx}, \texttt{Load\_DimPowerPlant.dtsx}, \texttt{Load\_FactPolandEnergy.dtsx}, \texttt{Load\_FactPowerPlantOutput.dtsx}, \texttt{Load\_FactWeather.dtsx}.
 		\item \textbf{Dane referencyjne}: \texttt{powerplant\_meta.csv}, \texttt{DimTime.csv}, pliki GeoJSON województw.
-		\item \textbf{Instrukcja uruchomienia}: \texttt{README\_uruchomienie.md}.
+		\item \textbf{Dokumentacja}: \texttt{README.md} (przegląd projektu, architektura, model, pokrycie wymagań) oraz \texttt{README\_uruchomienie.md} (instrukcja uruchomienia krok po kroku).
 	\end{itemize}
 
 	\section{Podsumowanie}
 
-	Projekt zrealizował kompletny model przetwarzania i składowania danych dotyczących wpływu pogody na rynek energii elektrycznej w Polsce. Model hurtowni łączy trzy perspektywy analityczne: pogodę w lokalizacji elektrowni, produkcję elektrowni oraz dane krajowe o cenach, bilansie i zapotrzebowaniu. Dzięki wspólnym wymiarom \texttt{DimTime} i \texttt{DimPowerPlant} możliwe są analizy przekrojowe, czasowe i regionalne. Proces ETL zaimplementowano jako hybrydę skryptów Python (ekstrakcja i transformacja do staging) oraz pakietów SSIS (ładowanie wymiarów i faktów, SCD2, obsługa zmiany czasu), z parametryzacją zapewniającą przenośność i z dwupoziomową kontrolą jakości danych. Kolejnym etapem jest budowa warstwy raportowej w Power BI.
+	Projekt zrealizował kompletny model przetwarzania i składowania danych dotyczących wpływu pogody na rynek energii elektrycznej w Polsce. Model hurtowni łączy trzy perspektywy analityczne: pogodę w lokalizacji elektrowni, produkcję elektrowni oraz dane krajowe o cenach, bilansie i zapotrzebowaniu. Dzięki wspólnym wymiarom \texttt{DimTime} i \texttt{DimPowerPlant} możliwe są analizy przekrojowe, czasowe i regionalne. Proces ETL zaimplementowano jako hybrydę skryptów Python (ekstrakcja i transformacja do staging) oraz pakietów SSIS (ładowanie wymiarów i faktów, SCD2, obsługa zmiany czasu), z parametryzacją zapewniającą przenośność, audytem biegów (schemat \texttt{audit}) i dwupoziomową kontrolą jakości danych. Warstwę raportową zrealizowano w Power BI jako sześciostronicowy raport analityczny z autorskimi miarami DAX. Tym samym zrealizowano wszystkie zaplanowane warstwy rozwiązania - od źródeł danych, przez hurtownię i ETL, po analizę w narzędziu klasy Business Intelligence.
 
 \end{document}

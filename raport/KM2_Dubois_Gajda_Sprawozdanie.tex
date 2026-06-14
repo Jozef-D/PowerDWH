@@ -503,25 +503,56 @@
 
 	\section{Raporty dla użytkowników (Power BI)}
 
-	\noindent Warstwa raportowa została zaimplementowana w pliku \texttt{business.pbix} jako sześć powiązanych stron. Model danych w Power BI odwzorowuje konstelację faktów z hurtowni, a nawigację ułatwiają wspólne fragmentatory (zakres dat, kategoria elektrowni). Poniżej opisano poszczególne strony.
+	\noindent Warstwa raportowa została zaimplementowana w pliku \texttt{business.pbix} jako sześć powiązanych stron. Model danych w Power BI odwzorowuje konstelację faktów z hurtowni i jest uzupełniony o dwie tabele pomocnicze: \texttt{Paliwa} (grupowanie kategorii elektrowni: Biomasa, Fotowoltaika, Gaz ziemny, Węgiel brunatny, Węgiel kamienny, Woda) oraz \texttt{Czynnik pogodowy} (tabela miar DAX, m.in. \texttt{Współczynnik wykorzystania} i \texttt{Błąd prognozy (MW)}). Nawigację ułatwiają wspólne fragmentatory (zakres dat, kategoria elektrowni). Poniżej opisano poszczególne strony wraz z tytułami wizualizacji.
 
 	\subsection{Strona 1: Przegląd}
-	Pulpit wprowadzający: średnia moc według rodzaju paliwa (w przekroju kraju i województwa), porównanie rzeczywistego i prognozowanego zapotrzebowania (\texttt{load\_actual} vs \texttt{load\_fcst}) w czasie, moc zainstalowana według województwa i kategorii oraz mapa kartogramowa średniej produkcji w podziale na województwa. Fragmentator zakresu dat steruje całą stroną.
+	Pulpit wprowadzający z czterema wizualizacjami i fragmentatorem zakresu dat (\textit{Okres}):
+	\begin{itemize}
+		\item \textit{Produkcja wg Źródła: kraj vs wybrane województwo (mapa + okres)} - wykres kolumnowy łącznej produkcji według rodzaju paliwa (Węgiel kamienny, Węgiel brunatny, Gaz ziemny, Biomasa, Fotowoltaika, Woda) w zestawieniu Polska vs wybrane województwo;
+		\item \textit{Zapotrzebowanie KSE: prognoza vs rzeczywiste} - wykres liniowy \texttt{load\_actual} i \texttt{load\_fcst} w czasie;
+		\item \textit{Moc zainstalowana wg województwa i Źródła} - skumulowany wykres słupkowy mocy w podziale na województwo i rodzaj elektrowni;
+		\item \textit{Mapa: Średnia moc wg lokalizacji} - kartogram województw Polski (warstwa GeoJSON).
+	\end{itemize}
 
 	\subsection{Strona 2: Rynek i bilansowanie}
-	Analiza rynkowa: zapotrzebowanie KSE zestawione z mocą floty wytwórczej (\texttt{Moc floty}) w czasie, przebieg składowych cenowych (\texttt{cdsac\_cost}, \texttt{ceb\_sr\_cost}, \texttt{cen\_cost}, \texttt{cor\_cost}, \texttt{sk\_cost\_power}) oraz przebieg rynkowej ceny energii \texttt{rce\_cost}.
+	Analiza rynkowa w trzech wykresach liniowych:
+	\begin{itemize}
+		\item \textit{Ceny i koszty bilansujące w czasie} - składowe cenowe CDSAC, CEB śr., CEN, COR i SK (w PLN);
+		\item \textit{Zapotrzebowanie KSE vs produkcja największych elektrowni} - zapotrzebowanie rzeczywiste zestawione z miarą \texttt{Moc floty} (w MW);
+		\item \textit{Rynkowa cena energii (RCE)} - przebieg średniej \texttt{rce\_cost} w PLN.
+	\end{itemize}
 
 	\subsection{Strona 3: Pogoda a produkcja}
-	Sedno celu biznesowego: wykresy punktowe wiążące produkcję elektrowni z warunkami pogodowymi - temperatura względem produkcji oraz ciśnienie względem produkcji, z podziałem na kategorię i nazwę elektrowni oraz wielkością punktu wg mocy zainstalowanej i kodu zjawiska pogodowego.
+	Sedno celu biznesowego - dwa wykresy punktowe wiążące produkcję z pogodą:
+	\begin{itemize}
+		\item \textit{Produkcja a temperatura (rozmiar = moc zainst., kolor = paliwo)} - średnia moc względem średniej temperatury, kolor wg kategorii paliwa, rozmiar punktu wg mocy zainstalowanej;
+		\item \textit{Produkcja a ciśnienie (kolor = kod pogody)} - średnia moc względem średniego ciśnienia, kolor wg kodu zjawiska pogodowego.
+	\end{itemize}
 
 	\subsection{Strona 4: Ceny i bilans}
-	Powiązania cen z popytem i bilansem: wykresy punktowe ceny \texttt{rce\_cost} względem zapotrzebowania oraz względem bilansu mocy (\texttt{balance\_power}) w rozbiciu na weekend i kwadrans, tabela przestawna średniej ceny w układzie godzina $\times$ dzień tygodnia oraz miara \texttt{Błąd prognozy (MW)} w przekroju godzin doby.
+	Powiązania cen z popytem i bilansem (podział \textit{Czy weekend}):
+	\begin{itemize}
+		\item \textit{Błąd prognozy (MW) wg Godzina} - wykres kolumnowy miary \texttt{Błąd prognozy (MW)} w przekroju godzin doby (największe odchylenia w godzinach okołopołudniowych);
+		\item tabela przestawna średniej RCE w układzie godzina $\times$ dzień tygodnia (z sumami);
+		\item \textit{Średni bilans mocy i średnie rce wg godziny} - wykres punktowy RCE względem bilansu mocy;
+		\item \textit{Zależność średniej prawdziwego obciążenia (MW) i RCE (PLN) wg godziny} - wykres punktowy RCE względem rzeczywistego obciążenia.
+	\end{itemize}
 
 	\subsection{Strona 5: Wzorce czasowe}
-	Analiza sezonowości i profili dobowych: współczynnik wykorzystania mocy (\texttt{Współczynnik wykorzystania}) w przekroju miesiąca, tygodnia, dnia tygodnia i godziny oraz rzeczywiste zapotrzebowanie według dnia tygodnia.
+	Analiza sezonowości i profili dobowych:
+	\begin{itemize}
+		\item \textit{Współczynnik wykorzystania w czasie} - wykres kolumnowy miary \texttt{Współczynnik wykorzystania} z hierarchią drążenia miesiąc $\rightarrow$ tydzień $\rightarrow$ dzień tygodnia $\rightarrow$ godzina;
+		\item \textit{Średnia prawdziwego obciążenia [MW] wg Dzień tygodnia} - wykres kolumnowy ujawniający wyższe obciążenie w dni robocze niż w weekend.
+	\end{itemize}
 
 	\subsection{Strona 6: Geografia i moce}
-	Ujęcie przestrzenne: mapa elektrowni na podstawie współrzędnych (rozmiar wg mocy zainstalowanej, kolor wg kategorii), moc zainstalowana według województwa i kategorii, współczynnik wykorzystania według kategorii oraz średnia produkcja w rozbiciu na poszczególne elektrownie. Fragmentator kategorii elektrowni.
+	Ujęcie przestrzenne i porównanie jednostek (fragmentator \textit{Kategoria}):
+	\begin{itemize}
+		\item \textit{Moc zainstalowana elektrowni wg lokalizacji i paliwa [MW]} - mapa punktowa na podkładzie geograficznym, rozmiar wg mocy zainstalowanej, kolor wg kategorii;
+		\item \textit{Współczynnik wykorzystania wg paliwa} - wykres kolumnowy (najwyższy dla Biomasy, najniższy dla Wody);
+		\item \textit{Moc zainstalowana wg województw i paliwa [MW]} - skumulowany wykres kolumnowy;
+		\item \textit{Średnia produkcja wg elektrowni [MW]} - wykres słupkowy rankingowy (m.in. Bełchatów, Opole, Kozienice 2, Turów, Kozienice 1, Jaworzno 2 JWCD, Gryfino, Połaniec).
+	\end{itemize}
 
 	\medskip
 	\noindent Kontrola jakości i kompletności ładowań realizowana jest w warstwie SQL (tabela \texttt{dq.CheckResults} oraz schemat \texttt{audit}, sekcja \ref{sec:dq}), niezależnie od raportów analitycznych Power BI.

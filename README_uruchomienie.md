@@ -103,23 +103,43 @@ ustawione na te same wartości co `ServerName` / `DatabaseName`.
 
 ## 8. Uruchomienie ETL
 
-**Pełny bieg za zakres dat (orkiestrator):**
+**Oficjalną ścieżką orkiestracji jest `load_range.py`** (a nie ręczne uruchamianie `Master.dtsx`).
+Wykonuje w kolejności: `extract_powerplant` → SSIS `Load_DimPowerPlant`
+→ `extract_poland_energy` / `extract_power_output` / `extract_weather` → pakiety `Load_Fact*`.
+Każdy bieg i krok jest **logowany do `audit.EtlRun` / `audit.EtlStep`** (status, liczby wierszy, błędy).
 
 ```powershell
 cd Python_scripts
-python load_range.py                         # 2 miesiace wstecz .. wczoraj (bez dzisiaj)
-python load_range.py 2026-03-01 2026-04-30   # wlasny zakres
+python load_range.py                         # tryb 'range'      : 2 miesiace wstecz .. wczoraj
+python load_range.py --incremental           # tryb 'incremental': ostatnie 14 dni .. wczoraj (dzienny)
+python load_range.py 2025-06-01 2026-06-13   # tryb 'backfill'   : wlasny zakres (historia)
 python load_range.py --no-ssis               # tylko ekstrakty do staging, bez SSIS
 ```
 
-`load_range.py` wykonuje w kolejności: `extract_powerplant` → SSIS `Load_DimPowerPlant`
-→ `extract_poland_energy` / `extract_power_output` / `extract_weather` → pakiety `Load_Fact*`.
+**Odporność / opóźnienia Meteostatu:** pakiet faktu uruchamia się tylko, gdy jego ekstrakt się
+powiódł (nieudany/spóźniony ekstrakt nie nadpisze faktu pustym staging). Tryb `incremental`
+przeładowuje **kroczące 14-dniowe okno** — ponieważ fakty ładują się metodą *DELETE-okno + INSERT*,
+spóźnione dane pogodowe (Meteostat publikuje z kilkudniowym lagiem) i korekty PSE są
+automatycznie uzupełniane przy kolejnych biegach, bez duplikatów. `INCREMENTAL_DAYS` w
+`load_range.py` musi pozostać **większe niż spodziewane opóźnienie źródła**.
 
-> `DimTime` to wymiar statyczny (pokrywa 2024–2027) — nie jest przeładowywany w cyklicznym biegu.
-> W razie potrzeby: `python DimTimeloader.py` (generuje `DimTime.csv`) + pakiet `Load_DimTime`.
+> `DimTime` to wymiar statyczny (2024–2027) — nie jest przeładowywany cyklicznie.
+> W razie potrzeby: `python DimTimeloader.py` + pakiet `Load_DimTime`.
 
-**Alternatywnie** pakiety SSIS Fact same wołają ekstrakty Python (Execute Process Task)
-i używają domyślnego `LOOKBACK_DAYS = 7` — wtedy ładują tylko ostatni tydzień.
+### 8a. Harmonogram (automatyzacja)
+Zadanie Harmonogramu zadań Windows **„PowerDWH ETL"** uruchamia codziennie o 06:00
+`Python_scripts/run_etl.ps1` (tryb `--incremental`, log do `Python_scripts/logs/etl_RRRRMMDD.log`).
+- Podgląd / edycja: `schtasks /Query /TN "PowerDWH ETL" /V /FO LIST`
+- Ręczne odpalenie: `schtasks /Run /TN "PowerDWH ETL"`
+- Usunięcie: `schtasks /Delete /TN "PowerDWH ETL" /F`
+- Zadanie działa w kontekście użytkownika (gdy zalogowany). Przy przenosinach popraw ścieżki w `run_etl.ps1`.
+
+### 8b. Kontrola jakości i audyt
+```powershell
+sqlcmd -S localhost -d PowerDWH -i ..\sql_help\PostLoad_checks.sql     # szybki smoke test po biegu
+sqlcmd -S localhost -d PowerDWH -i ..\sql_help\DataQuality_checks.sql  # pelny framework PASS/FAIL -> dq.CheckResults
+-- przeglad ostatniego biegu ETL:  SELECT * FROM audit.vLastRun;
+```
 
 ---
 

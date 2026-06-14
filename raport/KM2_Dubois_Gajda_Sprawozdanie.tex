@@ -14,11 +14,11 @@
 \title{Sprawozdanie z projektu \\ \large,,Wpływ warunków pogodowych na rynek energii elektrycznej w Polsce''}
 \author{Dubois Jozef, Gajda Stefan (Neandertalczycy SQLa)}
 \date{}
+\sloppy
 \begin{document}
 
 	\maketitle
 
-	\noindent\textit{Niniejszy dokument opisuje stan zaimplementowany rozwiązania. W stosunku do konspektu wstępnego zaktualizowano w szczególności źródła danych, model fizyczny oraz proces ETL, który został zrealizowany jako hybryda skryptów w języku Python i pakietów SSIS. Warstwa raportowa w Power BI została zaimplementowana jako siedmiostronicowy raport analityczny (\texttt{business.pbix}) zasilany z hurtowni, z autorskimi miarami DAX. Proces ETL jest dodatkowo audytowany - każdy bieg i krok orkiestratora jest logowany do schematu \texttt{audit}.}
 
 	\section{Tematyka i cel biznesowy}
 
@@ -596,7 +596,7 @@
 	Przedziały utworzono mechanizmem grupowania (binning) Power BI. Kluczowym elementem jest autorska miara DAX \texttt{Średnia moc wg pogody}, która za pomocą funkcji \texttt{TREATAS} przenosi kontekst pomiaru pogodowego (\texttt{TimeId} i \texttt{PowerPlantId} z \texttt{FactWeather}) na wymiary \texttt{DimTime} i \texttt{DimPowerPlant}. Dzięki temu średnia z \texttt{FactPowerPlantOutput[Power]} reaguje na kosz pogodowy mimo jednokierunkowych relacji między tabelami faktów (bez tego słupki byłyby płaskie - pokazywałyby średnią globalną). Przygotowano także miary odchylenia standardowego i jego granic (\texttt{Odch std moc pogoda}, \texttt{Moc górna/dolna pogoda}); Power BI nie udostępnia jednak słupków błędu dla wykresu kolumnowego z legendą, więc nie zostały one naniesione. Widoczny jest spadek średniej mocy przy wysokich temperaturach oraz ujemne wartości dla kategorii Woda (praca pompowa elektrowni szczytowo-pompowych). Kosze temperatury i punktu rosy ustawiono na 2 °C (zamiast pierwotnych 0,5 °C) dla lepszej czytelności, a oś prędkości wiatru przycięto do 40 m/s, pomijając wizualnie pojedyncze wartości odstające źródła. Osie opisano jednostkami: oś X - °C (temperatura, punkt rosy) lub m/s (prędkość wiatru), oś Y - MW (średnia moc).
 	\begin{figure}[H]
 		\centering
-		\includegraphics[width=\linewidth]{pbi_7_pogoda_moc.png}
+		\includegraphics[width=\linewidth]{pbi_7_pogoda.png}
 		\caption{Power BI - strona \textit{Pogoda a moc (kosze)}: średnia moc w przedziałach temperatury, punktu rosy i prędkości wiatru, w podziale na kategorię paliwa}
 	\end{figure}
 
@@ -624,11 +624,5 @@
 		\item \textbf{Skrypty ETL (Python)}: \texttt{extract\_powerplant.py}, \texttt{extract\_poland\_energy.py}, \texttt{extract\_power\_output.py}, \texttt{extract\_weather.py}, \texttt{DimTimeloader.py}, \texttt{load\_range.py} (orkiestrator) oraz \texttt{requirements.txt}.
 		\item \textbf{Pakiety SSIS}: \texttt{Master.dtsx}, \texttt{Load\_DimTime.dtsx}, \texttt{Load\_DimPowerPlant.dtsx}, \texttt{Load\_FactPolandEnergy.dtsx}, \texttt{Load\_FactPowerPlantOutput.dtsx}, \texttt{Load\_FactWeather.dtsx}.
 		\item \textbf{Dane referencyjne}: \texttt{powerplant\_meta.csv}, \texttt{DimTime.csv}, pliki GeoJSON województw.
-		\item \textbf{Dokumentacja}: \texttt{README.md} (przegląd projektu, architektura, model, pokrycie wymagań) oraz \texttt{README\_uruchomienie.md} (instrukcja uruchomienia krok po kroku).
 	\end{itemize}
-
-	\section{Podsumowanie}
-
-	Projekt zrealizował kompletny model przetwarzania i składowania danych dotyczących wpływu pogody na rynek energii elektrycznej w Polsce. Model hurtowni łączy trzy perspektywy analityczne: pogodę w lokalizacji elektrowni, produkcję elektrowni oraz dane krajowe o cenach, bilansie i zapotrzebowaniu. Dzięki wspólnym wymiarom \texttt{DimTime} i \texttt{DimPowerPlant} możliwe są analizy przekrojowe, czasowe i regionalne. Proces ETL zaimplementowano jako hybrydę skryptów Python (ekstrakcja i transformacja do staging) oraz pakietów SSIS (ładowanie wymiarów i faktów, SCD2, obsługa zmiany czasu), z parametryzacją zapewniającą przenośność, audytem biegów (schemat \texttt{audit}) i dwupoziomową kontrolą jakości danych. Warstwę raportową zrealizowano w Power BI jako siedmiostronicowy raport analityczny z autorskimi miarami DAX, w tym dedykowaną stronę analizy zależności mocy od pogody (miara z funkcją \texttt{TREATAS} łącząca fakty produkcji i pogody). Tym samym zrealizowano wszystkie zaplanowane warstwy rozwiązania - od źródeł danych, przez hurtownię i ETL, po analizę w narzędziu klasy Business Intelligence.
-
 \end{document}

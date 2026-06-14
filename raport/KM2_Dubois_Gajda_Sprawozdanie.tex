@@ -8,6 +8,8 @@
 \usepackage{tabularx}
 \usepackage{float}
 \usepackage{array}
+\usepackage{graphicx}
+\graphicspath{{img/}}
 \geometry{a4paper, margin=2cm}
 \title{Sprawozdanie z projektu \\ \large,,Wpływ warunków pogodowych na rynek energii elektrycznej w Polsce''}
 \author{Dubois Jozef, Gajda Stefan (Neandertalczycy SQLa)}
@@ -513,6 +515,11 @@
 		\item \textit{Moc zainstalowana wg województwa i Źródła} - skumulowany wykres słupkowy mocy w podziale na województwo i rodzaj elektrowni;
 		\item \textit{Mapa: Średnia moc wg lokalizacji} - kartogram województw Polski (warstwa GeoJSON).
 	\end{itemize}
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=\linewidth]{pbi_1_przeglad.png}
+		\caption{Power BI - strona \textit{Przegląd} (fragmentator zakresu dat \textit{Okres} w prawym górnym rogu)}
+	\end{figure}
 
 	\subsection{Strona 2: Rynek i bilansowanie}
 	Analiza rynkowa w trzech wykresach liniowych:
@@ -521,6 +528,11 @@
 		\item \textit{Zapotrzebowanie KSE vs produkcja największych elektrowni} - zapotrzebowanie rzeczywiste zestawione z miarą \texttt{Moc floty} (w MW);
 		\item \textit{Rynkowa cena energii (RCE)} - przebieg średniej \texttt{rce\_cost} w PLN.
 	\end{itemize}
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=\linewidth]{pbi_2_rynek.png}
+		\caption{Power BI - strona \textit{Rynek i bilansowanie} (wykresy liniowe z hierarchią czasu umożliwiającą drążenie)}
+	\end{figure}
 
 	\subsection{Strona 3: Pogoda a produkcja}
 	Sedno celu biznesowego - dwa wykresy punktowe wiążące produkcję z pogodą:
@@ -528,6 +540,11 @@
 		\item \textit{Produkcja a temperatura (rozmiar = moc zainst., kolor = paliwo)} - średnia moc względem średniej temperatury, kolor wg kategorii paliwa, rozmiar punktu wg mocy zainstalowanej;
 		\item \textit{Produkcja a ciśnienie (kolor = kod pogody)} - średnia moc względem średniego ciśnienia, kolor wg kodu zjawiska pogodowego.
 	\end{itemize}
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=\linewidth]{pbi_3_pogoda.png}
+		\caption{Power BI - strona \textit{Pogoda a produkcja} (legendy kategorii paliwa i kodu pogody działają jako interaktywne filtry)}
+	\end{figure}
 
 	\subsection{Strona 4: Ceny i bilans}
 	Powiązania cen z popytem i bilansem (podział \textit{Czy weekend}):
@@ -537,6 +554,11 @@
 		\item \textit{Średni bilans mocy i średnie rce wg godziny} - wykres punktowy RCE względem bilansu mocy;
 		\item \textit{Zależność średniej prawdziwego obciążenia (MW) i RCE (PLN) wg godziny} - wykres punktowy RCE względem rzeczywistego obciążenia.
 	\end{itemize}
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=\linewidth]{pbi_4_ceny.png}
+		\caption{Power BI - strona \textit{Ceny i bilans} (podział serii wg legendy \textit{Czy weekend}: Fałsz/Prawda)}
+	\end{figure}
 
 	\subsection{Strona 5: Wzorce czasowe}
 	Analiza sezonowości i profili dobowych:
@@ -544,6 +566,11 @@
 		\item \textit{Współczynnik wykorzystania w czasie} - wykres kolumnowy miary \texttt{Współczynnik wykorzystania} z hierarchią drążenia miesiąc $\rightarrow$ tydzień $\rightarrow$ dzień tygodnia $\rightarrow$ godzina;
 		\item \textit{Średnia prawdziwego obciążenia [MW] wg Dzień tygodnia} - wykres kolumnowy ujawniający wyższe obciążenie w dni robocze niż w weekend.
 	\end{itemize}
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=\linewidth]{pbi_5_wzorce.png}
+		\caption{Power BI - strona \textit{Wzorce czasowe}. Wykres \textit{Współczynnik wykorzystania w czasie} (u góry, wg miesiąca) ma hierarchię drążenia miesiąc $\rightarrow$ tydzień $\rightarrow$ dzień tygodnia $\rightarrow$ godzina}
+	\end{figure}
 
 	\subsection{Strona 6: Geografia i moce}
 	Ujęcie przestrzenne i porównanie jednostek (fragmentator \textit{Kategoria}):
@@ -552,6 +579,22 @@
 		\item \textit{Współczynnik wykorzystania wg paliwa} - wykres kolumnowy (najwyższy dla Biomasy, najniższy dla Wody);
 		\item \textit{Moc zainstalowana wg województw i paliwa [MW]} - skumulowany wykres kolumnowy;
 		\item \textit{Średnia produkcja wg elektrowni [MW]} - wykres słupkowy rankingowy (m.in. Bełchatów, Opole, Kozienice 2, Turów, Kozienice 1, Jaworzno 2 JWCD, Gryfino, Połaniec).
+	\end{itemize}
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=\linewidth]{pbi_6_geografia.png}
+		\caption{Power BI - strona \textit{Geografia i moce} (fragmentator \textit{Kategoria} z wielokrotnym wyborem w lewym dolnym rogu)}
+	\end{figure}
+
+	\subsection{Interaktywność: fragmentatory i drążenie (drill-down)}
+	Raport jest interaktywny - poniżej zestawiono dostępne opcje wyboru i drążenia oraz miejsca ich występowania:
+	\begin{itemize}
+		\item \textbf{Fragmentator \textit{Okres}} (zakres dat) - strona \textit{Przegląd}, prawy górny róg; ogranicza zakres czasowy wszystkich wizualizacji strony (domyślnie 10.04.2026-13.06.2026).
+		\item \textbf{Fragmentator \textit{Kategoria}} (rodzaj elektrowni, tryb \textit{Wiele zaznaczeń}) - strona \textit{Geografia i moce}, lewy dolny róg; pozwala zawęzić analizę do wybranych paliw.
+		\item \textbf{Drążenie hierarchii czasu} (drill-down) - wykres \textit{Współczynnik wykorzystania w czasie} (strona \textit{Wzorce czasowe}) oraz wykresy liniowe na stronach \textit{Przegląd} i \textit{Rynek i bilansowanie}: hierarchia miesiąc $\rightarrow$ tydzień $\rightarrow$ dzień tygodnia $\rightarrow$ godzina. Drążenie uruchamia się przyciskami w prawym górnym rogu wizualizacji (strzałka w dół - tryb drążenia, podwójna strzałka - przejście na niższy poziom dla wszystkich kategorii).
+		\item \textbf{Podział wg legendy \textit{Czy weekend}} (Fałsz/Prawda) - wykresy punktowe na stronie \textit{Ceny i bilans}; rozróżnia dni robocze i weekend.
+		\item \textbf{Interaktywne legendy} - kliknięcie pozycji legendy (kategoria paliwa, kod pogody) wyróżnia wybraną serię na stronach \textit{Przegląd}, \textit{Pogoda a produkcja} i \textit{Geografia i moce}.
+		\item \textbf{Filtrowanie krzyżowe (cross-filtering)} - kliknięcie elementu jednej wizualizacji (np. województwa, paliwa lub elektrowni) automatycznie filtruje pozostałe wizualizacje strony; na tej zasadzie działa zestawienie \textit{kraj vs wybrane województwo} na stronie \textit{Przegląd}.
 	\end{itemize}
 
 	\medskip
